@@ -1,0 +1,22 @@
+build/
+mx.scratch
+.settings
+
+# Specific files
+.clangd
+.mxproject
+CMakePresets.json
+# CMake and VS Code local files
+compile_commands.json
+.cache/
+.vscode/
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Build output (just in case they are generated in the root)
+*.elf
+*.bin
+*.hex
+*.map
