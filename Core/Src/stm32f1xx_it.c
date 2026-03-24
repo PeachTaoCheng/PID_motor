@@ -36,6 +36,7 @@ extern PID_Struct pid_motor;
 /* USER CODE BEGIN PD */
 extern uint32_t System_Timer;
 extern int16_t Encoder_Value;
+int16_t actual_accumulate;
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -215,8 +216,9 @@ void TIM4_IRQHandler(void)
   HAL_TIM_IRQHandler(&htim4);
   /* USER CODE BEGIN TIM4_IRQn 1 */
 
-  int16_t actual = Encoder_GetValue();
-  int16_t motor_pwm = (int16_t)pid_calc(&pid_motor, (float)actual);
+  int16_t actual = Encoder_GetValue();   //速度控制
+  actual_accumulate += actual;
+  int16_t motor_pwm = (int16_t)pid_calc(&pid_motor, (float)actual_accumulate);
   Motor_SetPWM(motor_pwm);
 
   /* USER CODE END TIM4_IRQn 1 */

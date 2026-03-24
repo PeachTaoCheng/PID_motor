@@ -21,13 +21,16 @@
 #include "adc.h"
 #include "tim.h"
 #include "gpio.h"
-
+#include "usart.h"
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "OLED.h"
 #include "RP.h"
 #include "motor.h"
 #include "pid.h"
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -46,6 +49,8 @@ volatile int16_t Encoder_Value;
 #define KI_MAX 1.05f
 #define KD_MAX 1.0f
 #define TARGET_MAX 40.0f
+
+#define TARGET_ANGLE_MAX 408    //转一周408个边沿
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -103,11 +108,12 @@ int main(void)
   MX_TIM3_Init();
   MX_TIM4_Init();
   MX_ADC2_Init();
+  MX_USART1_UART_Init();
   /* USER CODE BEGIN 2 */
   HAL_TIM_Encoder_Start(&htim3 , TIM_CHANNEL_ALL);
   OLED_Init();
   HAL_TIM_PWM_Start(&htim2, TIM_CHANNEL_1);
-  PID_Init(&pid_motor, 0.5f, 0.05f, 0.0f, 100.0f, 5000.0f);
+  PID_Init(&pid_motor, 0.5f, 0.05f, 0.0f, 100.0f);
   pid_set_target(&pid_motor, 35.0f);
   
 
@@ -130,7 +136,8 @@ int main(void)
       kp = (int)((RP_GetValue(2) / 4095.0f * KP_MAX) * 100) / 100.0f;
       ki = (int)((RP_GetValue(3) / 4095.0f * KI_MAX) * 100) / 100.0f;
       kd = (int)((RP_GetValue(4) / 4095.0f * KD_MAX) * 1000) / 1000.0f;
-      Target = (RP_GetValue(1) / 4095.0f * TARGET_MAX);
+      // Target = (RP_GetValue(1) / 4095.0f * TARGET_MAX);
+      Target = ((RP_GetValue(1) / 4095.0f * (2*TARGET_ANGLE_MAX)) - TARGET_ANGLE_MAX);
       pid_update(&pid_motor, kp, ki, kd);
       pid_set_target(&pid_motor, Target);
     }
@@ -138,8 +145,14 @@ int main(void)
     if(System_Timer - last_timer_oled >= 50)
     {
       last_timer_oled = System_Timer;
-      int32_t Actual = (int32_t)pid_motor.actual;
-      
+      int16_t Actual = (int16_t)pid_motor.actual;
+      int16_t Target = (int16_t)pid_motor.target; 
+      int8_t Output = (int8_t)pid_motor.output;
+
+      char usart_buffer[100];
+      sprintf(usart_buffer, "%d,%d,%d\r\n",Target, Actual, Output);
+      HAL_UART_Transmit(&huart1, (uint8_t*)usart_buffer, strlen(usart_buffer), HAL_MAX_DELAY);
+
       OLED_ShowFloatNum(18, 0, kp, 1, 3, OLED_6X8);
       OLED_ShowFloatNum(18, 8, ki, 1, 3, OLED_6X8);
       OLED_ShowFloatNum(18, 16, kd, 1, 3, OLED_6X8);
@@ -147,6 +160,8 @@ int main(void)
       OLED_Printf(0, 24, OLED_6X8, "Target=%d", (int)Target);
       OLED_Printf(0, 32, OLED_6X8, "Actual=%d", Actual);
       OLED_Update();
+      
+      
     }
 
     /* USER CODE END WHILE */
